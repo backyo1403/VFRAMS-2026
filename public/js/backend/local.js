@@ -58,9 +58,10 @@
       },
       async buzz(gid) {
         const s = get('state');
-        if (!s || s.gid !== gid || !['question', 'reveal'].includes(s.phase) || (s.elim && s.elim[uid]) || s.winner || get('b:' + gid)) return deny();
+        if (!s || s.gid !== gid || !(s.phase === 'reveal' || (s.phase === 'lobby' && s.qn > 0)) || (s.elim && s.elim[uid]) || s.winner || get('b:' + gid)) return deny();
         put('b:' + gid, { u: uid, t: Date.now() });
       },
+      async clearPlayers() { if (!isAdmin()) return deny(); Object.keys(scan('p:')).forEach(k => localStorage.removeItem(P + 'p:' + k)); fire(); },
       async clearBuzz(gid) { if (!isAdmin()) return deny(); put('b:' + gid, null); },
       /** Chỉ có ở chế độ thử: xoá toàn bộ dữ liệu thử. */
       resetAll() { Object.keys(localStorage).filter(k => k.startsWith(P)).forEach(k => localStorage.removeItem(k)); fire(); }

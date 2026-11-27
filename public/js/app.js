@@ -107,12 +107,21 @@
     const u = buzzer(); if (!u) return;
     if (ok) { S.winner = u; S.winnerName = nameOf(u); }
     else S.elim = Object.assign({}, S.elim, { [u]: true });
-    if (S.pausedByBuzz && S.phase === 'question') { runTimer(S.timer.rem); S.pausedByBuzz = false; }
+    // chấm xong: về màn hình chờ, chưa có câu hỏi; quản trò tự mở câu tiếp theo
+    S.phase = 'lobby'; S.cur = null; S.curKey = ''; S.pausedByBuzz = false; stopTimer();
     save();
     be.clearBuzz(S.gid).catch(() => {});
   }
   function A_end() { if (S.phase === 'question') { const qt = S.qt[S.cur]; closePause(now()); if (qt) qt.e = now(); } S.phase = 'ended'; S.revealed = Q.map((_, i) => i); stopTimer(); save(); if (BZ) be.clearBuzz(S.gid).catch(() => {}); }
-  function A_reset() { const old = S && S.gid; newGame(); if (old) be.clearRound(old).catch(() => {}); toast('Đã tạo ván mới. Người chơi tự vào lại.'); }
+  /** Reset game: ván mới + xoá TOÀN BỘ người chơi, mọi người phải đăng ký lại. */
+  function A_reset() {
+    const old = S && S.gid;
+    // xoá người chơi TRƯỚC rồi mới tạo ván mới
+    be.clearPlayers().catch(() => toast('Không xoá được danh sách người chơi.')).then(() => {
+      newGame(); if (old) be.clearRound(old).catch(() => {});
+      toast('Đã reset: xoá toàn bộ người chơi, mọi người đăng ký lại.');
+    });
+  }
   function A_ov(i, u) { const cur = G.isCorrect(LY, S, i, u, ansText(i, u)); S.ov = Object.assign({}, S.ov, { [i]: Object.assign({}, S.ov[i] || {}, { [u]: !cur }) }); save(); }
   function adminReact() {
     if (!S) return;
@@ -199,12 +208,14 @@
   function updD() {
     const cm = connMsg(); const ph = S ? S.phase : 'none'; const qr = qrImg();
     $('dJoin').innerHTML = ph === 'lobby' || ph === 'none' ? '' : `<span>Tham gia: mở link, chọn <b>Người chơi</b></span>${qr}`;
-    const key = [ph, S && S.cur, S && S.timer.seq, cm, qr ? 1 : 0].join('|');
+    const mid = !!(S && ph === 'lobby' && S.qn > 0); // giữa hai câu hỏi (sau khi chấm hàng dọc)
+    const key = [ph, S && S.cur, S && S.timer.seq, cm, qr ? 1 : 0, mid, S && S.winner].join('|');
     if (key !== prevKey) {
       prevKey = key; const q = $('dQ');
-      if (cm || !S || ph === 'lobby') q.innerHTML = `<div><div class="lab">Chuẩn bị cất cánh</div><p class="qt">${esc(cm || (S ? 'Quét mã QR hoặc mở link trò chơi, chọn “Người chơi” và nhập tên để tham gia.' : 'Chờ quản trò mở phòng chơi…'))}</p><p class="sub">${Q.length} hàng ngang · ${DUR / 1000} giây mỗi câu · bấm nút đỏ để xin giải hàng dọc</p></div>${qr ? `<div class="qr">${qr}</div>` : ''}`;
+      if (!cm && mid) q.innerHTML = `<div><div class="lab">Chờ câu hỏi tiếp theo · đã mở ${S.opened.length}/${Q.length} hàng</div><p class="qt">Quản trò sắp mở câu hỏi hàng ngang tiếp theo…</p><p class="sub">${S.winner ? 'Ô chữ hàng dọc đã được giải. Từ khóa sẽ công bố khi kết thúc.' : 'Lúc này có thể bấm nút đỏ để xin giải ô chữ hàng dọc.'}</p></div>${qr ? `<div class="qr">${qr}</div>` : ''}`;
+      else if (cm || !S || ph === 'lobby') q.innerHTML = `<div><div class="lab">Chuẩn bị cất cánh</div><p class="qt">${esc(cm || (S ? 'Quét mã QR hoặc mở link trò chơi, chọn “Người chơi” và nhập tên để tham gia.' : 'Chờ quản trò mở phòng chơi…'))}</p><p class="sub">${Q.length} hàng ngang · ${DUR / 1000} giây mỗi câu · bấm nút đỏ để xin giải hàng dọc</p></div>${qr ? `<div class="qr">${qr}</div>` : ''}`;
       else if (ph === 'question') { const i = S.cur; q.innerHTML = `<div><div class="lab">Hàng ngang số ${i + 1} · ${LY.need[i]} chữ cái</div><p class="qt">${esc(Q[i].q)}</p></div><div class="tnum" id="dT"></div><div class="route" id="dRw"></div>`; drawRoute(); }
-      else if (ph === 'reveal') { const i = S.cur; q.innerHTML = `<div><div class="lab">Hàng ngang số ${i + 1} · Hết giờ</div><p class="qt">${esc(Q[i].q)}</p><p class="ans">Đáp án: ${esc(Q[i].a)}</p></div>`; }
+      else if (ph === 'reveal') { const i = S.cur; q.innerHTML = `<div><div class="lab">Hàng ngang số ${i + 1} · Hết giờ</div><p class="qt">${esc(Q[i].q)}</p><p class="ans">Đáp án: ${esc(Q[i].a)}</p>${S.winner ? '' : '<p class="sub">Lúc này có thể bấm nút đỏ để xin giải ô chữ hàng dọc.</p>'}</div>`; }
       else q.innerHTML = `<div><div class="lab">Từ khóa hàng dọc</div><p class="ans" style="font-size:2.6em">${esc(KEYWORD)}</p></div>`;
     }
     // ô chữ
@@ -295,9 +306,9 @@
   }
   function updP() {
     const me = be && PL[be.uid];
-    if (S && me && me.name && me.gid !== S.gid && rejoinGid !== S.gid) { rejoinGid = S.gid; be.setMe(S.gid, me.name).catch(() => {}); }
+    // Không tự vào lại ván mới: sau Reset game mọi người đăng ký lại từ đầu.
     const m = pMode(); const uid = be && be.uid;
-    const key = m + '|' + (S ? S.qn + S.gid : '') + '|' + (m === 'join' && me && me.gid !== (S && S.gid) && rejoinGid === (S && S.gid) ? 'rj' : '');
+    const key = m + '|' + (S ? S.qn + S.gid : '') + '|' + (m === 'join' && S && rejoinGid === S.gid ? 'rj' : '');
     const b = $('pBody');
     $('pWho').textContent = me && me.name && m !== 'join' ? me.name : 'Người chơi';
     { const on = !!(S && me && !['join', 'conn', 'nos'].includes(m)); $('pPts').hidden = !on; if (on) $('pPts').textContent = (board().pts[uid] || 0) + ' điểm'; }
@@ -306,14 +317,17 @@
       if (m === 'conn') b.innerHTML = `<div class="card"><h2>Đang kết nối</h2><p class="mute">${esc(connMsg())}</p></div>`;
       else if (m === 'nos') b.innerHTML = '<div class="card"><h2>Chờ quản trò</h2><p class="mute">Phòng chơi chưa mở. Trang sẽ tự cập nhật.</p></div>';
       else if (m === 'join') {
-        if (me && me.name && rejoinGid === S.gid) { b.innerHTML = '<div class="card"><p class="mute">Đang vào ván mới…</p></div>'; }
+        if (rejoinGid === S.gid) { b.innerHTML = '<div class="card"><p class="mute">Đang vào phòng…</p></div>'; }
         else {
           b.innerHTML = `<form class="card" id="pJ"><img class="photo" alt="" src="img/cabin.jpg"><h2>Tham gia trò chơi</h2><label class="f">Tên hiển thị trên màn hình<input class="std" id="pName" maxlength="24" autocomplete="nickname" placeholder="Ví dụ: Lan – Phòng Bán" required></label><button class="btn pri">Vào chơi</button><p class="mute">Mỗi câu có ${DUR / 1000} giây. Trả lời đúng được số điểm bằng số giây còn lại trên đồng hồ: càng nhanh càng nhiều điểm (tối đa ${DUR / 1000}).</p></form>`;
-          $('pJ').onsubmit = e => { e.preventDefault(); const n = $('pName').value.trim().slice(0, 24); if (!n) return; rejoinGid = S.gid; be.setMe(S.gid, n).catch(() => toast('Không vào được, thử lại.')); };
+          $('pJ').onsubmit = e => { e.preventDefault(); const n = $('pName').value.trim().slice(0, 24); if (!n) return; rejoinGid = S.gid; updP(); be.setMe(S.gid, n).catch(() => { rejoinGid = ''; toast('Không vào được, thử lại.'); updP(); }); };
+          if (me && me.name) $('pName').value = me.name;
         }
       }
       else if (m === 'elim') b.innerHTML = '<div class="card"><h2>Bạn đã dừng cuộc chơi</h2><div class="note r">Đáp án hàng dọc chưa chính xác nên bạn không thể tiếp tục trả lời. Cảm ơn bạn đã tham gia!</div></div>';
-      else if (m === 'lobby') b.innerHTML = `<div class="card"><h2>Đã vào phòng</h2><p class="mute">Hãy nhìn lên màn hình chính. Câu hỏi đầu tiên sắp được mở.</p></div>`;
+      else if (m === 'lobby') b.innerHTML = S.qn > 0
+        ? `<div class="card"><h2>Chờ câu hỏi tiếp theo</h2><p class="mute">Đã mở ${S.opened.length}/${Q.length} hàng ngang. Hãy nhìn lên màn hình chính.</p></div>`
+        : `<div class="card"><h2>Đã vào phòng</h2><p class="mute">Hãy nhìn lên màn hình chính. Câu hỏi đầu tiên sắp được mở.</p></div>`;
       else if (m === 'question') {
         const i = S.cur;
         b.innerHTML = `<div class="card"><div class="row1"><span class="lab">Hàng ngang số ${i + 1} · ${LY.need[i]} chữ cái</span><span class="tm" id="pT"></span></div><div class="bar"><i id="pBar"></i></div><p class="qt">${esc(Q[i].q)}</p><div id="pPause"></div>${ROW(i)}
@@ -350,13 +364,16 @@
     const bz = $('pBz'); const show = ['lobby', 'question', 'reveal'].includes(m); bz.hidden = !show;
     if (show) {
       const btn = $('pBuzz'), s = $('pBuzzS'); const bu = buzzer(), mine = bu === uid, other = !!bu && !mine;
-      if (S.winner || other || mine || m === 'lobby') { armed = false; clearTimeout(armT); }
-      btn.disabled = !!S.winner || !!bu || m === 'lobby'; btn.className = 'red' + (armed ? ' arm' : ''); btn.textContent = armed ? 'Chạm lần nữa để xác nhận' : 'Xin giải hàng dọc';
+      // chỉ xin giải được GIỮA hai câu hỏi (đã hết giờ / đang chờ câu tiếp theo), không được khi đang hỏi
+      const between = m === 'reveal' || (m === 'lobby' && S.qn > 0);
+      if (S.winner || bu || !between) { armed = false; clearTimeout(armT); }
+      btn.disabled = !!S.winner || !!bu || !between; btn.className = 'red' + (armed ? ' arm' : ''); btn.textContent = armed ? 'Chạm lần nữa để xác nhận' : 'Xin giải hàng dọc';
       s.textContent = S.winner ? (S.winner === uid ? 'Bạn đã giải đúng hàng dọc! Tiếp tục trả lời các hàng ngang nhé.' : 'Hàng dọc đã được ' + S.winnerName + ' giải. Tiếp tục trả lời các hàng ngang nhé.')
         : mine ? 'Đến lượt bạn! Hãy nói to đáp án hàng dọc.' : other ? nameOf(bu) + ' đang xin giải hàng dọc, chờ quản trò chấm.'
-          : m === 'lobby' ? 'Mở sau khi có hàng ngang đầu tiên.' : 'Chỉ một người được xin giải mỗi lần. Trả lời sai sẽ bị loại.';
+          : m === 'question' ? 'Đang có câu hỏi hàng ngang. Chỉ xin giải được khi câu hỏi đã hết giờ.'
+            : !between ? 'Mở sau khi có hàng ngang đầu tiên.' : 'Chỉ một người được xin giải mỗi lần. Trả lời sai sẽ bị loại.';
       btn.onclick = () => {
-        if (buzzer() || S.winner) return;
+        if (buzzer() || S.winner || !(S.phase === 'reveal' || (S.phase === 'lobby' && S.qn > 0))) return;
         if (!armed) { armed = true; clearTimeout(armT); armT = setTimeout(() => { armed = false; updP(); }, 4000); updP(); return; }
         armed = false; clearTimeout(armT);
         be.buzz(S.gid).catch(() => toast(buzzer() ? 'Đã có người khác xin giải trước bạn.' : 'Không gửi được yêu cầu.')); updP();
@@ -375,7 +392,7 @@
 <section class="card"><div class="row1"><h2 style="font-size:18px">Người chơi</h2><span class="mute" id="aPC"></span></div><div class="alist" id="aPl"></div></section>
 <section class="card"><details><summary>Xem từ khóa hàng dọc</summary><div class="kw" style="margin-top:8px">${esc(KEYWORD)}</div><p class="mute">Các chữ hàng dọc: ${LY.keyLetters.map(esc).join(' · ')}</p></details></section>
 <section class="card"><h2 style="font-size:18px">Điều khiển ván chơi</h2><p class="mute">Link cho người chơi: <span style="overflow-wrap:anywhere">${esc(joinLink())}</span></p>
-<div class="grid2"><button class="btn sm" id="aEnd" type="button">Kết thúc · công bố từ khóa</button><button class="btn sm no" id="aReset" type="button">Ván mới</button></div><p class="mute">Ván mới xoá kết quả; người chơi tự vào lại với tên cũ.</p></section></div></div>`;
+<div class="grid2"><button class="btn sm" id="aEnd" type="button">Kết thúc · công bố từ khóa</button><button class="btn sm no" id="aReset" type="button">Reset game</button></div><p class="mute">Reset game xoá toàn bộ kết quả và <b>toàn bộ người chơi</b>; mọi người phải đăng ký lại từ đầu.</p></section></div></div>`;
   }
   function twoTap(btn, label, fn) { let t = null; btn.onclick = () => { if (btn.dataset.arm) { clearTimeout(t); delete btn.dataset.arm; btn.textContent = label; fn(); return; } btn.dataset.arm = '1'; btn.textContent = 'Chạm lần nữa để xác nhận'; t = setTimeout(() => { delete btn.dataset.arm; btn.textContent = label; }, 3500); }; }
   function updA() {
@@ -396,7 +413,7 @@
     if (!$('aNext').dataset.b) {
       $('aNext').dataset.b = 1;
       $('aNext').onclick = () => { if (S && S.opened.length >= Q.length) A_end(); else A_next(); }; $('aRev').onclick = A_reveal; $('aPause').onclick = A_pause;
-      twoTap($('aEnd'), 'Kết thúc · công bố từ khóa', A_end); twoTap($('aReset'), 'Ván mới', A_reset);
+      twoTap($('aEnd'), 'Kết thúc · công bố từ khóa', A_end); twoTap($('aReset'), 'Reset game', A_reset);
       $('aChips').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) A_open(+b.dataset.i); };
       $('aAns').onclick = e => { const b = e.target.closest('button[data-u]'); if (b && S && S.cur != null) A_ov(S.cur, b.dataset.u); };
     }
@@ -415,13 +432,14 @@
     const i = S.cur; const nk = [ph, i, S.timer.seq].join('|'); const an = $('aNow');
     if (an.dataset.k !== nk) {
       an.dataset.k = nk;
-      an.innerHTML = i == null || ph === 'lobby' ? '<span class="lab">Sẵn sàng</span><p>Mở màn hình trình chiếu, cho người chơi vào rồi bấm <b>Câu hỏi hàng ngang kế tiếp</b>.</p>'
+      an.innerHTML = ph === 'lobby' && S.qn > 0 ? `<span class="lab">Chờ câu hỏi tiếp theo · đã mở ${S.opened.length}/${Q.length}</span><p>Màn chiếu đang ở màn hình chờ. Bấm <b>Câu hỏi hàng ngang kế tiếp</b> khi sẵn sàng.</p>`
+        : i == null || ph === 'lobby' ? '<span class="lab">Sẵn sàng</span><p>Mở màn hình trình chiếu, cho người chơi vào rồi bấm <b>Câu hỏi hàng ngang kế tiếp</b>.</p>'
         : `<div class="row1"><span class="lab">Hàng ${i + 1} · ${LY.need[i]} chữ cái</span><span class="big2" id="aT"></span></div><p class="qt">${esc(Q[i].q)}</p><div class="note">Đáp án: <b>${esc(Q[i].a)}</b> · chữ hàng dọc: <b>${esc(LY.keyLetters[i])}</b></div>`;
     }
     if (ph !== 'question' && $('aT')) $('aT').textContent = ph === 'reveal' ? 'Hết giờ' : '';
     const allDone = S.opened.length >= Q.length && ph !== 'question';
     $('aNext').textContent = allDone && ph !== 'ended' ? 'Kết thúc · công bố từ khóa' : 'Câu hỏi hàng ngang kế tiếp';
-    $('aNext').disabled = ['question', 'ended'].includes(ph);
+    $('aNext').disabled = ['question', 'ended'].includes(ph) || !!bu; // chấm xong yêu cầu hàng dọc rồi mới mở câu tiếp
     $('aRev').disabled = ph !== 'question'; $('aPause').disabled = ph !== 'question';
     $('aPause').textContent = ph === 'question' && S.timer.paused ? 'Tiếp tục' : 'Tạm dừng';
     $('aChips').innerHTML = Q.map((_, k) => `<button type="button" data-i="${k}" ${S.opened.includes(k) || ['question', 'ended'].includes(ph) ? 'disabled' : ''} aria-label="Mở hàng ${k + 1}">${k + 1}</button>`).join('');

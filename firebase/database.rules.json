@@ -18,6 +18,7 @@
     },
     "players": {
       ".read": true,
+      ".write": "auth != null && root.child('adminSessions').child(auth.uid).val() === root.child('config/adminPin').val()",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['gid', 'name', 't']) && newData.child('gid').isString() && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('t').val() === now"
@@ -39,7 +40,7 @@
       ".read": true,
       ".write": "auth != null && root.child('adminSessions').child(auth.uid).val() === root.child('config/adminPin').val()",
       "$gid": {
-        ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid && root.child('game/state/gid').val() === $gid && (root.child('game/state/phase').val() === 'question' || root.child('game/state/phase').val() === 'reveal') && !root.child('game/state/elim').child(auth.uid).exists() && (!root.child('game/state/winner').exists() || root.child('game/state/winner').val() === '')",
+        ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid && root.child('game/state/gid').val() === $gid && (root.child('game/state/phase').val() === 'reveal' || (root.child('game/state/phase').val() === 'lobby' && root.child('game/state/qn').val() > 0)) && !root.child('game/state/elim').child(auth.uid).exists() && (!root.child('game/state/winner').exists() || root.child('game/state/winner').val() === '')",
         ".validate": "newData.hasChildren(['u', 't']) && newData.child('u').isString() && newData.child('t').val() === now"
       }
     }

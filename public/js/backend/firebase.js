@@ -38,7 +38,8 @@
       setMe: (gid, name) => db.ref('players/' + be.uid).set({ gid, name, t: TS }),
       answer: (gid, q, a) => db.ref('answers/' + gid + '/' + q + '/' + be.uid).set({ a, t: TS }),
       buzz: gid => db.ref('buzz/' + gid).set({ u: be.uid, t: TS }),
-      clearBuzz: gid => db.ref('buzz/' + gid).remove()
+      clearBuzz: gid => db.ref('buzz/' + gid).remove(),
+      clearPlayers: () => db.ref('players').remove()
     };
     return be;
   }
