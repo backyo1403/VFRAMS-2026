@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#005f6e">
+<title>Ô chữ Vietnam Airlines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" hidden></div>
+
+<!-- Firebase SDK (compat) — chỉ dùng khi chạy thật; chế độ thử (?backend=local) bỏ qua -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<!-- Sinh tự động bởi scripts/build-config.mjs từ biến môi trường (không commit) -->
+<script src="js/config.js" onerror="window.FIREBASE_CONFIG=null"></script>
+
+<script src="vendor/qrcode.js"></script>
+<script src="js/core/questions.js"></script>
+<script src="js/core/game-logic.js"></script>
+<script src="js/backend/firebase.js"></script>
+<script src="js/backend/local.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

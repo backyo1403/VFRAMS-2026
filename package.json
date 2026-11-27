@@ -1,0 +1,16 @@
+{
+  "name": "vna-o-chu-hanh-trinh",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trò chơi ô chữ thời gian thực cho sự kiện Vietnam Airlines: màn trình chiếu, quản trò và người chơi trên điện thoại, đồng bộ qua Firebase Realtime Database.",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "config": "node scripts/build-config.mjs",
+    "build": "node scripts/build-config.mjs --strict",
+    "start": "node scripts/build-config.mjs && node scripts/serve.mjs",
+    "dev": "node scripts/build-config.mjs && node scripts/serve.mjs",
+    "test": "node --test",
+    "deploy:rules": "npx firebase-tools deploy --only database"
+  }
+}

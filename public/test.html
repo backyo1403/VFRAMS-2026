@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thử nghiệm · Ô chữ Vietnam Airlines</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 system-ui,sans-serif;background:#0d1b1f;color:#e8f1f3;height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;background:#005f6e}
+  header b{margin-right:auto;font-size:15px}
+  header button,header a{font:inherit;padding:6px 12px;border-radius:8px;border:0;background:#e6b441;color:#2b1d00;font-weight:600;cursor:pointer;text-decoration:none}
+  header .ghost{background:rgba(255,255,255,.15);color:#fff}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 300px 300px;grid-template-rows:1fr 1fr;gap:8px;padding:8px;min-height:0}
+  figure{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;background:#000;border-radius:8px;overflow:hidden}
+  figcaption{padding:4px 8px;background:#123;font-weight:600;display:flex;justify-content:space-between}
+  figcaption a{color:#f4d98f}
+  iframe{border:0;width:100%;height:100%;background:#fff}
+  .disp{grid-row:1/3}
+  .disp .scale{position:relative;overflow:hidden}
+  .disp iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+</style>
+</head>
+<body>
+<header>
+  <b>Chế độ thử — không cần Firebase. Mã quản trò: VNA2026</b>
+  <button id="addP" type="button">+ Thêm người chơi</button>
+  <button id="reset" class="ghost" type="button">Xoá dữ liệu thử</button>
+  <a class="ghost" href="index.html?backend=local" target="_blank">Mở trang chủ (chế độ thử)</a>
+</header>
+<main id="grid">
+  <figure class="disp"><figcaption>Màn hình trình chiếu (thu nhỏ từ 1920×1080) <a href="index.html?backend=local&u=display#display" target="_blank">mở riêng</a></figcaption><div class="scale"><iframe title="Trình chiếu" src="index.html?backend=local&u=display#display"></iframe></div></figure>
+  <figure><figcaption>Quản trò <a href="index.html?backend=local&u=admin#admin" target="_blank">mở riêng</a></figcaption><iframe title="Quản trò" src="index.html?backend=local&u=admin#admin"></iframe></figure>
+  <figure><figcaption>Người chơi 1 <a href="index.html?backend=local&u=p1#player" target="_blank">mở riêng</a></figcaption><iframe title="Người chơi 1" src="index.html?backend=local&u=p1#player"></iframe></figure>
+  <figure><figcaption>Người chơi 2</figcaption><iframe title="Người chơi 2" src="index.html?backend=local&u=p2#player"></iframe></figure>
+  <figure><figcaption>Người chơi 3</figcaption><iframe title="Người chơi 3" src="index.html?backend=local&u=p3#player"></iframe></figure>
+</main>
+<script>
+  // Thu nhỏ màn trình chiếu 1920x1080 cho vừa khung
+  const box = document.querySelector('.disp .scale'), fr = box.querySelector('iframe');
+  const fit = () => { const k = Math.min(box.clientWidth / 1920, box.clientHeight / 1080); fr.style.transform = 'scale(' + k + ')'; };
+  new ResizeObserver(fit).observe(box); fit();
+  let n = 3;
+  document.getElementById('addP').onclick = () => {
+    n += 1; const id = 'p' + n;
+    window.open('index.html?backend=local&u=' + id + '#player', id, 'width=400,height=820');
+  };
+  document.getElementById('reset').onclick = () => {
+    Object.keys(localStorage).filter(k => k.startsWith('vna-test:')).forEach(k => localStorage.removeItem(k));
+    document.querySelectorAll('iframe').forEach(f => f.src = f.src);
+  };
+</script>
+</body>
+</html>
