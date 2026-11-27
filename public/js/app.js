@@ -18,8 +18,10 @@
 
   /* ---------- state ---------- */
   let be = null, conn = 'loading', errMsg = '';
-  let S = null, PL = {}, AN = {}, BZ = {};
+  let S = null, PL = {}, AN = {}, BZ = null;
+  const FLIP_STEP = 120, FLIP_MS = 450, ZOOM_MS = 2000; // lật từng ô trái→phải, rồi phóng to chữ hàng dọc 2 giây
   let adminAuthed = false, curGid = null, unA = null, unB = null;
+  let solvedShow = false, solvedT = null, lastWinner = null, endSeen = false, endReady = false, endT = null;
   let mounted = null, prevKey = '', seenRev = null, animUntil = {}, rejoinGid = '', sentQn = {}, armed = false, armT = null;
   const now = () => (be ? be.serverNow() : Date.now());
   const remain = () => G.remaining(S, now());
@@ -51,9 +53,9 @@
   /** Đăng ký nghe đáp án / nút đỏ của đúng ván hiện tại (đổi khi có ván mới). */
   function syncSubs() {
     if (!S || S.gid === curGid) return;
-    curGid = S.gid; if (unA) unA(); if (unB) unB(); AN = {}; BZ = {};
+    curGid = S.gid; if (unA) unA(); if (unB) unB(); AN = {}; BZ = null;
     unA = be.watchAnswers(curGid, x => { AN = x || {}; onData(); });
-    unB = be.watchBuzz(curGid, x => { BZ = x || {}; onData(); });
+    unB = be.watchBuzz(curGid, x => { BZ = x || null; onData(); });
   }
   function onData() { if (adminLive()) adminReact(); refresh(); }
 
@@ -66,7 +68,7 @@
   const nameOf = u => (PL[u] && typeof PL[u].name === 'string' && PL[u].name ? PL[u].name.slice(0, 24) : 'Người chơi');
   const ansText = (i, u) => { const r = AN[i] && AN[i][u]; return r && typeof r.a === 'string' ? r.a : null; };
   const board = () => (S ? G.scoreboard(LY, S, AN, C) : { pts: {}, fast: {} });
-  const queue = () => G.buzzQueue(S, BZ);
+  const buzzer = () => G.currentBuzz(S, BZ);
 
   /* ---------- admin ---------- */
   function save() {
@@ -82,12 +84,12 @@
   function pauseTimer() { const n = now(); const r = remain(); S.timer = { seq: S.timer.seq + 1, rem: r, paused: true, deadline: 0 }; const qt = S.qt[S.cur]; if (qt) qt.p = qt.p.concat([[n, null]]); }
   function stopTimer() { S.timer = { seq: S.timer.seq + 1, rem: 0, paused: true, deadline: 0 }; }
   function A_open(i) {
-    if (!S || S.opened.includes(i) || ['question', 'won', 'ended'].includes(S.phase)) return;
+    if (!S || S.opened.includes(i) || ['question', 'ended'].includes(S.phase)) return;
     const n = now();
     S.cur = i; S.curKey = String(i); S.opened = S.opened.concat(i); S.phase = 'question'; S.qn += 1;
     S.qt[i] = { s: n, p: [], e: null }; S.pausedByBuzz = false;
     S.timer = { seq: S.timer.seq + 1, rem: DUR, paused: false, deadline: n + DUR };
-    if (queue().length) { pauseTimer(); S.pausedByBuzz = true; }
+    if (buzzer()) { pauseTimer(); S.pausedByBuzz = true; }
     save();
   }
   function A_next() { const left = Q.map((_, i) => i).filter(i => !S.opened.includes(i)); if (!left.length) return toast('Đã mở hết các hàng ngang'); A_open(left[Math.floor(Math.random() * left.length)]); }
@@ -99,23 +101,22 @@
     stopTimer(); S.pausedByBuzz = false; save();
   }
   function A_pause() { if (!S || S.phase !== 'question') return; if (S.timer.paused) runTimer(S.timer.rem); else pauseTimer(); S.pausedByBuzz = false; save(); }
+  /** Chấm yêu cầu giải hàng dọc. Đúng: ghi nhận người giải, trò chơi VẪN tiếp tục các hàng ngang
+   *  (từ khóa chỉ công bố khi kết thúc). Sai: người đó bị loại. Sau đó mở lại nút cho người khác. */
   function A_judge(ok) {
-    const qu = queue(); const u = qu[0]; if (!u) return;
-    if (ok) {
-      const n = now(); if (S.phase === 'question') { closePause(n); const qt = S.qt[S.cur]; if (qt) qt.e = n; }
-      S.winner = u; S.winnerName = nameOf(u); S.phase = 'won'; S.revealed = Q.map((_, i) => i); stopTimer();
-    } else {
-      S.elim = Object.assign({}, S.elim, { [u]: true });
-      if (qu.length === 1 && S.pausedByBuzz && S.phase === 'question') { runTimer(S.timer.rem); S.pausedByBuzz = false; }
-    }
+    const u = buzzer(); if (!u) return;
+    if (ok) { S.winner = u; S.winnerName = nameOf(u); }
+    else S.elim = Object.assign({}, S.elim, { [u]: true });
+    if (S.pausedByBuzz && S.phase === 'question') { runTimer(S.timer.rem); S.pausedByBuzz = false; }
     save();
+    be.clearBuzz(S.gid).catch(() => {});
   }
-  function A_end() { if (S.phase === 'question') { const qt = S.qt[S.cur]; closePause(now()); if (qt) qt.e = now(); } S.phase = 'ended'; S.revealed = Q.map((_, i) => i); stopTimer(); save(); }
+  function A_end() { if (S.phase === 'question') { const qt = S.qt[S.cur]; closePause(now()); if (qt) qt.e = now(); } S.phase = 'ended'; S.revealed = Q.map((_, i) => i); stopTimer(); save(); if (BZ) be.clearBuzz(S.gid).catch(() => {}); }
   function A_reset() { const old = S && S.gid; newGame(); if (old) be.clearRound(old).catch(() => {}); toast('Đã tạo ván mới. Người chơi tự vào lại.'); }
   function A_ov(i, u) { const cur = G.isCorrect(LY, S, i, u, ansText(i, u)); S.ov = Object.assign({}, S.ov, { [i]: Object.assign({}, S.ov[i] || {}, { [u]: !cur }) }); save(); }
   function adminReact() {
     if (!S) return;
-    if (S.phase === 'question' && !S.timer.paused && queue().length) { pauseTimer(); S.pausedByBuzz = true; save(); }
+    if (S.phase === 'question' && !S.timer.paused && buzzer()) { pauseTimer(); S.pausedByBuzz = true; save(); }
   }
   setInterval(() => { if (adminLive() && S && S.phase === 'question' && !S.timer.paused && now() >= S.timer.deadline) A_reveal(); tick(); }, 200);
 
@@ -149,7 +150,8 @@
     let cells = `<div class="kh" style="grid-row:1;grid-column:${LY.offset + 2}">${PLANE_ICON}</div>`;
     Q.forEach((x, i) => {
       cells += `<div class="rn" id="${px}rn${i}" style="grid-row:${i + 2};grid-column:1">${i + 1}</div>`;
-      LY.letters[i].forEach((ch, j) => { cells += `<div class="c" id="${px}c${i}_${j}" style="grid-row:${i + 2};grid-column:${LY.start[i] + j + 2};--d:${j * 80}ms"></div>`; });
+      const n = LY.letters[i].length;
+      LY.letters[i].forEach((ch, j) => { cells += `<div class="c" id="${px}c${i}_${j}" style="grid-row:${i + 2};grid-column:${LY.start[i] + j + 2};--d:${j * FLIP_STEP}ms;--z:${(n - 1) * FLIP_STEP + FLIP_MS}ms"></div>`; });
     });
     return `<div class="grid" style="--cols:${LY.cols}">${cells}</div>`;
   }
@@ -159,7 +161,7 @@
   function paintGrid(px, cur, typed, anim) {
     if (!$(px + 'rn0')) return;
     const rev = new Set(S ? S.revealed : []); const t = Date.now();
-    if (anim) { if (seenRev === null) seenRev = new Set(rev); rev.forEach(i => { if (!seenRev.has(i)) animUntil[i] = t + 2500; seenRev.add(i); }); }
+    if (anim) { if (seenRev === null) seenRev = new Set(rev); rev.forEach(i => { if (!seenRev.has(i)) animUntil[i] = t + (LY.letters[i].length - 1) * FLIP_STEP + FLIP_MS + ZOOM_MS + 300; seenRev.add(i); }); }
     Q.forEach((x, i) => {
       const open = rev.has(i), nw = anim && open && (animUntil[i] || 0) > t;
       const tl = i === cur && typed && !open ? typed : null; const over = !!(tl && tl.length > LY.letters[i].length);
@@ -177,7 +179,7 @@
     return `<div class="D"><header class="Dh"><div class="brand">${LOGO}</div><h1 class="ttl">${esc(C.title)}</h1><div class="dJoin" id="dJoin"></div></header>
 <section class="Dq" id="dQ"></section>
 <main class="Dm"><div class="gwrap">${gridHTML('d')}</div>
-<aside class="side"><h3>Người chơi <span id="dCount">0</span></h3><div class="fast" id="dFast"></div><ol class="plist" id="dList"></ol><div class="flog" id="dLog"></div></aside></main>
+<aside class="side"><h3>Người chơi <span id="dCount">0</span></h3><div class="kwsolved" id="dKw" hidden></div><div class="fast" id="dFast"></div><ol class="plist" id="dList"></ol><div class="flog" id="dLog"></div></aside></main>
 <div id="dBuzz"></div><div id="dWin"></div></div>`;
   }
   function joinLink() { return location.origin + location.pathname + '#player'; }
@@ -224,16 +226,35 @@
     }).join('') + (ros.length > MAX ? `<li class="more" style="background:none">và ${ros.length - MAX} người chơi khác</li>` : '') + (ros.length ? '' : '<li class="more" style="background:none">Chưa có ai tham gia</li>');
     const lg = S ? S.opened.filter(i => !(ph === 'question' && i === S.cur)).map(i => { const c = sb.fast[i]; return `<div><i>Hàng ${i + 1}</i><span>${c ? esc(nameOf(c.u)) + ' · ' + secs(c.ms) : 'Không ai đúng'}</span></div>`; }).join('') : '';
     $('dLog').innerHTML = lg ? '<div style="font-weight:700">Nhanh nhất mỗi hàng</div>' + lg : '';
-    // xin giải hàng dọc
-    const qu = queue(); const bz = $('dBuzz'); const bk = qu.join(',') + '|' + qu.map(nameOf).join(',');
-    if (bz.dataset.k !== bk) { bz.dataset.k = bk; bz.innerHTML = qu.length ? `<div class="buzz"><small>XIN GIẢI Ô CHỮ HÀNG DỌC</small><b>${esc(nameOf(qu[0]))}</b><p>${qu.length > 1 ? 'Tiếp theo: ' + qu.slice(1, 4).map(u => esc(nameOf(u))).join(', ') : 'Thời gian tạm dừng, mời trả lời'}</p></div>` : ''; }
-    // màn kết thúc
-    const w = $('dWin'); const wk = ph + '|' + (S && S.winner);
+    // xin giải hàng dọc (chỉ 1 người)
+    const bu = buzzer(); const bz = $('dBuzz'); const bk = (bu || '') + '|' + (bu ? nameOf(bu) : '') + '|' + (S && S.winner) + '|' + solvedShow;
+    if (bz.dataset.k !== bk) {
+      bz.dataset.k = bk;
+      bz.innerHTML = bu ? `<div class="buzz"><small>XIN GIẢI Ô CHỮ HÀNG DỌC</small><b>${esc(nameOf(bu))}</b><p>Thời gian tạm dừng, mời trả lời</p></div>`
+        : solvedShow ? `<div class="buzz ok"><small>ĐÃ GIẢI ĐƯỢC Ô CHỮ HÀNG DỌC</small><b>${esc(S.winnerName || nameOf(S.winner))}</b><p>Từ khóa sẽ được công bố khi kết thúc. Trò chơi tiếp tục!</p></div>` : '';
+    }
+    // người giải hàng dọc: thông báo 6 giây (không lộ từ khóa) + ghi ở bảng bên phải
+    if (S && S.winner && lastWinner !== S.winner) {
+      if (lastWinner !== null) { solvedShow = true; clearTimeout(solvedT); solvedT = setTimeout(() => { solvedShow = false; refresh(); }, 6000); }
+      lastWinner = S.winner;
+    } else if (S && !S.winner) lastWinner = '';
+    const kwEl = $('dKw'); const kwTxt = S && S.winner ? 'Hàng dọc đã được giải: ' + (S.winnerName || nameOf(S.winner)) : '';
+    if (kwEl.textContent !== kwTxt) { kwEl.textContent = kwTxt; kwEl.hidden = !kwTxt; }
+    // màn kết thúc: chờ các ô lật + chữ hàng dọc phóng to xong rồi mới hiện banner từ khóa
+    const w = $('dWin');
+    if (ph !== 'ended') { endSeen = false; endReady = false; clearTimeout(endT); }
+    else if (!endSeen) {
+      endSeen = true;
+      const wait = Math.max(0, ...Object.values(animUntil)) - Date.now();
+      if (wait > 0) endT = setTimeout(() => { endReady = true; refresh(); }, wait + 300); else endReady = true;
+    }
+    const wk = ph + '|' + endReady + '|' + (S && S.winner) + '|' + ros.slice(0, 3).map(p => p.u + p.pts).join();
     if (w.dataset.k !== wk) {
       w.dataset.k = wk;
-      if (ph === 'won' || ph === 'ended') {
+      if (ph === 'ended' && endReady) {
         let n = 0; const tiles = KEYWORD.split(' ').map(wd => '<span>' + Array.from(wd).map(c => `<i style="--d:${(n++) * 90}ms">${esc(c)}</i>`).join('') + '</span>').join('');
-        w.innerHTML = `<div class="win"><div class="wbg"></div><p class="wl">Từ khóa hàng dọc</p><div class="wk">${tiles}</div><h2>${ph === 'won' ? 'Chúc mừng ' + esc(S.winnerName || nameOf(S.winner)) + '!' : 'Cảm ơn quý khách đã đồng hành!'}</h2></div>`;
+        const top = ros.slice(0, 3).filter(p => p.pts > 0).map((p, k) => `<li><span>${k + 1}</span><b>${esc(p.name)}</b><em>${p.pts} điểm</em></li>`).join('');
+        w.innerHTML = `<div class="win"><div class="wbg"></div><p class="wl">Từ khóa hàng dọc</p><div class="wk">${tiles}</div><h2>${S.winner ? 'Người giải ô chữ hàng dọc: ' + esc(S.winnerName || nameOf(S.winner)) : 'Cảm ơn quý khách đã đồng hành!'}</h2>${top ? `<ol class="podium">${top}</ol>` : ''}</div>`;
       } else w.innerHTML = '';
     }
   }
@@ -306,8 +327,10 @@
         };
       }
       else if (m === 'reveal') b.innerHTML = `<div class="card"><span class="lab">Hàng ngang số ${S.cur + 1} · Hết giờ</span><p class="mute">Đáp án</p>${ROW(S.cur)}<div id="pRes"></div></div>`;
-      else if (m === 'won') b.innerHTML = `<div class="card"><span class="lab">Từ khóa hàng dọc</span><div class="kw">${esc(KEYWORD)}</div><h2>${S.winner === uid ? 'Chúc mừng bạn đã giải được ô chữ!' : 'Người chiến thắng: ' + esc(S.winnerName)}</h2></div>`;
-      else if (m === 'ended') b.innerHTML = `<div class="card"><span class="lab">Trò chơi kết thúc</span><div class="kw">${esc(KEYWORD)}</div><p class="mute">Cảm ơn bạn đã đồng hành cùng Vietnam Airlines!</p></div>`;
+      else if (m === 'ended') {
+        const sb = board(), rk = roster().map(p => Object.assign(p, { pts: sb.pts[p.u] || 0 })).sort((a, c) => c.pts - a.pts || a.t - c.t), me2 = rk.findIndex(p => p.u === uid);
+        b.innerHTML = `<div class="card"><span class="lab">Trò chơi kết thúc · Từ khóa hàng dọc</span><div class="kw">${esc(KEYWORD)}</div>${S.winner ? `<p>${S.winner === uid ? '<b>Bạn</b> đã giải được ô chữ hàng dọc! 🎉' : 'Người giải ô chữ hàng dọc: <b>' + esc(S.winnerName) + '</b>'}</p>` : ''}<div class="note">Bạn được <b>${sb.pts[uid] || 0} điểm</b>${me2 >= 0 ? ` · xếp hạng ${me2 + 1}/${rk.length}` : ''}</div><p class="mute">Cảm ơn bạn đã đồng hành cùng Vietnam Airlines!</p></div>`;
+      }
     }
     if (m === 'question') {
       const a = ansText(S.cur, uid) || sentQn[S.qn];
@@ -326,15 +349,17 @@
     }
     const bz = $('pBz'); const show = ['lobby', 'question', 'reveal'].includes(m); bz.hidden = !show;
     if (show) {
-      const btn = $('pBuzz'), s = $('pBuzzS'); const qu = queue(); const done = !!BZ[uid];
-      btn.disabled = done || m === 'lobby'; btn.className = 'red' + (armed ? ' arm' : ''); btn.textContent = armed ? 'Chạm lần nữa để xác nhận' : 'Xin giải hàng dọc';
-      s.textContent = qu.includes(uid) ? (qu[0] === uid ? 'Đến lượt bạn! Hãy nói to đáp án hàng dọc.' : 'Bạn đang xếp hàng thứ ' + (qu.indexOf(uid) + 1) + '.')
-        : done ? 'Đã gửi yêu cầu, chờ quản trò.' : m === 'lobby' ? 'Mở sau khi có hàng ngang đầu tiên.' : 'Trả lời sai hàng dọc sẽ bị loại khỏi cuộc chơi.';
+      const btn = $('pBuzz'), s = $('pBuzzS'); const bu = buzzer(), mine = bu === uid, other = !!bu && !mine;
+      if (S.winner || other || mine || m === 'lobby') { armed = false; clearTimeout(armT); }
+      btn.disabled = !!S.winner || !!bu || m === 'lobby'; btn.className = 'red' + (armed ? ' arm' : ''); btn.textContent = armed ? 'Chạm lần nữa để xác nhận' : 'Xin giải hàng dọc';
+      s.textContent = S.winner ? (S.winner === uid ? 'Bạn đã giải đúng hàng dọc! Tiếp tục trả lời các hàng ngang nhé.' : 'Hàng dọc đã được ' + S.winnerName + ' giải. Tiếp tục trả lời các hàng ngang nhé.')
+        : mine ? 'Đến lượt bạn! Hãy nói to đáp án hàng dọc.' : other ? nameOf(bu) + ' đang xin giải hàng dọc, chờ quản trò chấm.'
+          : m === 'lobby' ? 'Mở sau khi có hàng ngang đầu tiên.' : 'Chỉ một người được xin giải mỗi lần. Trả lời sai sẽ bị loại.';
       btn.onclick = () => {
-        if (BZ[uid]) return;
+        if (buzzer() || S.winner) return;
         if (!armed) { armed = true; clearTimeout(armT); armT = setTimeout(() => { armed = false; updP(); }, 4000); updP(); return; }
         armed = false; clearTimeout(armT);
-        be.buzz(S.gid).catch(() => toast('Không gửi được yêu cầu.')); updP();
+        be.buzz(S.gid).catch(() => toast(buzzer() ? 'Đã có người khác xin giải trước bạn.' : 'Không gửi được yêu cầu.')); updP();
       };
     }
   }
@@ -370,7 +395,7 @@
     }
     if (!$('aNext').dataset.b) {
       $('aNext').dataset.b = 1;
-      $('aNext').onclick = A_next; $('aRev').onclick = A_reveal; $('aPause').onclick = A_pause;
+      $('aNext').onclick = () => { if (S && S.opened.length >= Q.length) A_end(); else A_next(); }; $('aRev').onclick = A_reveal; $('aPause').onclick = A_pause;
       twoTap($('aEnd'), 'Kết thúc · công bố từ khóa', A_end); twoTap($('aReset'), 'Ván mới', A_reset);
       $('aChips').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) A_open(+b.dataset.i); };
       $('aAns').onclick = e => { const b = e.target.closest('button[data-u]'); if (b && S && S.cur != null) A_ov(S.cur, b.dataset.u); };
@@ -378,13 +403,14 @@
     const cm = connMsg(); $('aWarn').innerHTML = cm ? `<div class="note r">${esc(cm)}</div>` : '';
     if (!S) { $('aNow').innerHTML = '<p class="mute">Đang khởi tạo phòng chơi…</p>'; return; }
     const ph = S.phase;
-    const PH = { lobby: 'Chờ bắt đầu', question: S.timer.paused ? 'Tạm dừng' : 'Đang hỏi', reveal: 'Đã mở đáp án', won: 'Đã có người thắng', ended: 'Đã kết thúc' };
-    $('aPh').textContent = PH[ph] + ' · ' + S.opened.length + '/' + Q.length;
-    const qu = queue(); const bk = qu.join(','); const ab = $('aBuzz');
+    const PH = { lobby: 'Chờ bắt đầu', question: S.timer.paused ? 'Tạm dừng' : 'Đang hỏi', reveal: 'Đã mở đáp án', ended: 'Đã kết thúc' };
+    $('aPh').textContent = PH[ph] + ' · ' + S.opened.length + '/' + Q.length + (S.winner ? ' · hàng dọc ✓' : '');
+    const bu = buzzer(); const bk = (bu || '') + '|' + (S.winner || ''); const ab = $('aBuzz');
     if (ab.dataset.k !== bk) {
       ab.dataset.k = bk;
-      ab.innerHTML = qu.length ? `<section class="card abuzz"><span class="mute">Xin giải ô chữ hàng dọc</span><b>${esc(nameOf(qu[0]))}</b><span class="mute">Đáp án đúng: ${esc(KEYWORD)}</span><div class="grid2"><button class="btn ok" id="aY" type="button">ĐÚNG · kết thúc</button><button class="btn" id="aN" type="button" style="background:#fff;color:var(--red)">SAI · chơi tiếp</button></div>${qu.length > 1 ? `<span class="mute">Đang chờ: ${qu.slice(1).map(u => esc(nameOf(u))).join(', ')}</span>` : ''}</section>` : '';
-      if (qu.length) { $('aY').onclick = () => A_judge(true); $('aN').onclick = () => A_judge(false); }
+      ab.innerHTML = bu ? `<section class="card abuzz"><span class="mute">Xin giải ô chữ hàng dọc</span><b>${esc(nameOf(bu))}</b><span class="mute">Đáp án đúng: ${esc(KEYWORD)}</span><div class="grid2"><button class="btn ok" id="aY" type="button">ĐÚNG</button><button class="btn" id="aN" type="button" style="background:#fff;color:var(--red)">SAI · loại</button></div><span class="mute">Đúng hay sai, trò chơi vẫn tiếp tục các hàng ngang.</span></section>`
+        : S.winner ? `<div class="note">Hàng dọc đã được giải bởi <b>${esc(S.winnerName || nameOf(S.winner))}</b>. Từ khóa sẽ hiện trên màn chiếu khi bấm <b>Kết thúc</b>.</div>` : '';
+      if (bu) { $('aY').onclick = () => A_judge(true); $('aN').onclick = () => A_judge(false); }
     }
     const i = S.cur; const nk = [ph, i, S.timer.seq].join('|'); const an = $('aNow');
     if (an.dataset.k !== nk) {
@@ -393,10 +419,12 @@
         : `<div class="row1"><span class="lab">Hàng ${i + 1} · ${LY.need[i]} chữ cái</span><span class="big2" id="aT"></span></div><p class="qt">${esc(Q[i].q)}</p><div class="note">Đáp án: <b>${esc(Q[i].a)}</b> · chữ hàng dọc: <b>${esc(LY.keyLetters[i])}</b></div>`;
     }
     if (ph !== 'question' && $('aT')) $('aT').textContent = ph === 'reveal' ? 'Hết giờ' : '';
-    $('aNext').disabled = ['question', 'won', 'ended'].includes(ph) || S.opened.length >= Q.length;
+    const allDone = S.opened.length >= Q.length && ph !== 'question';
+    $('aNext').textContent = allDone && ph !== 'ended' ? 'Kết thúc · công bố từ khóa' : 'Câu hỏi hàng ngang kế tiếp';
+    $('aNext').disabled = ['question', 'ended'].includes(ph);
     $('aRev').disabled = ph !== 'question'; $('aPause').disabled = ph !== 'question';
     $('aPause').textContent = ph === 'question' && S.timer.paused ? 'Tiếp tục' : 'Tạm dừng';
-    $('aChips').innerHTML = Q.map((_, k) => `<button type="button" data-i="${k}" ${S.opened.includes(k) || ['question', 'won', 'ended'].includes(ph) ? 'disabled' : ''} aria-label="Mở hàng ${k + 1}">${k + 1}</button>`).join('');
+    $('aChips').innerHTML = Q.map((_, k) => `<button type="button" data-i="${k}" ${S.opened.includes(k) || ['question', 'ended'].includes(ph) ? 'disabled' : ''} aria-label="Mở hàng ${k + 1}">${k + 1}</button>`).join('');
     const ros = roster();
     if (i != null) {
       const rows = G.answersFor(LY, S, AN, i, GRACE, DUR);

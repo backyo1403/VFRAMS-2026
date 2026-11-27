@@ -35,14 +35,14 @@
       watchAnswers(gid, cb) {
         return watch(() => { const raw = scan('a:' + gid + ':'), out = {}; for (const k of Object.keys(raw)) { const [q, u] = k.split(':'); (out[q] = out[q] || {})[u] = raw[k]; } return out; })(cb);
       },
-      watchBuzz(gid, cb) { return watch(() => scan('b:' + gid + ':'))(cb); },
+      watchBuzz(gid, cb) { return watch(() => get('b:' + gid))(cb); },
       async isAdmin() { return isAdmin(); },
       async adminLogin(pin) { if (String(pin) !== PIN) return false; put('adm:' + uid, PIN); return true; },
       async setState(s) { if (!isAdmin()) return deny(); put('state', JSON.parse(JSON.stringify(s))); },
       async clearRound(gid) {
         if (!isAdmin()) return deny();
         Object.keys(scan('a:' + gid + ':')).forEach(k => localStorage.removeItem(P + 'a:' + gid + ':' + k));
-        Object.keys(scan('b:' + gid + ':')).forEach(k => localStorage.removeItem(P + 'b:' + gid + ':' + k));
+        localStorage.removeItem(P + 'b:' + gid);
         fire();
       },
       async setMe(gid, name) {
@@ -58,9 +58,10 @@
       },
       async buzz(gid) {
         const s = get('state');
-        if (!s || s.gid !== gid || !['question', 'reveal'].includes(s.phase) || (s.elim && s.elim[uid]) || get('b:' + gid + ':' + uid)) return deny();
-        put('b:' + gid + ':' + uid, { t: Date.now() });
+        if (!s || s.gid !== gid || !['question', 'reveal'].includes(s.phase) || (s.elim && s.elim[uid]) || s.winner || get('b:' + gid)) return deny();
+        put('b:' + gid, { u: uid, t: Date.now() });
       },
+      async clearBuzz(gid) { if (!isAdmin()) return deny(); put('b:' + gid, null); },
       /** Chỉ có ở chế độ thử: xoá toàn bộ dữ liệu thử. */
       resetAll() { Object.keys(localStorage).filter(k => k.startsWith(P)).forEach(k => localStorage.removeItem(k)); fire(); }
     };

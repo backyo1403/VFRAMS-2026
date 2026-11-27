@@ -70,10 +70,13 @@ test('bảng điểm: đúng = số giây còn lại, bỏ câu đang hỏi và 
   assert.equal(sb.fast[1], undefined);
 });
 
-test('hàng chờ xin giải: theo thứ tự bấm, bỏ người bị loại', () => {
-  const s = G.freshState(0); s.phase = 'question'; s.elim = { x: true };
-  same(G.buzzQueue(s, { y: { t: 30 }, x: { t: 10 }, z: { t: 20 } }), ['z', 'y']);
-  s.phase = 'won'; same(G.buzzQueue(s, { y: { t: 1 } }), []);
+test('xin giải hàng dọc: chỉ một người, bỏ qua khi đã có người giải / bị loại / kết thúc', () => {
+  const s = G.freshState(0); s.phase = 'question';
+  assert.equal(G.currentBuzz(s, null), null);
+  assert.equal(G.currentBuzz(s, { u: 'a', t: 5 }), 'a');
+  s.elim = { a: true }; assert.equal(G.currentBuzz(s, { u: 'a', t: 5 }), null);
+  s.elim = {}; s.winner = 'b'; assert.equal(G.currentBuzz(s, { u: 'a', t: 5 }), null);
+  s.winner = ''; s.phase = 'ended'; assert.equal(G.currentBuzz(s, { u: 'a', t: 5 }), null);
 });
 
 test('đồng hồ: chạy và tạm dừng', () => {

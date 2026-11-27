@@ -69,7 +69,11 @@ background:linear-gradient(180deg,rgba(0,52,62,.86),rgba(1,34,40,.95)),var(--her
 .c.on{border-color:var(--gold2);background:rgba(243,213,138,.22);box-shadow:0 0 calc(var(--c)*.25) rgba(243,213,138,.45)}
 .c.o{background:#fff;border-color:#fff}
 .c.k.o{background:var(--gold);border-color:var(--gold2);color:#2b1d00}
-.c.f{animation:flip .55s var(--d) both}
+.c.f{animation:flipc .45s var(--d) both;backface-visibility:hidden}
+/* chữ hàng dọc: sau khi cả hàng lật xong thì phóng to ~2 giây */
+.c.k.f{position:relative;z-index:3;animation:flipc .45s var(--d) both,zk 2s var(--z) forwards}
+@keyframes flipc{0%{transform:perspective(600px) rotateY(-90deg);opacity:.15}60%{opacity:1}100%{transform:perspective(600px) rotateY(0);opacity:1}}
+@keyframes zk{0%{transform:scale(1)}22%{transform:scale(2);box-shadow:0 0 calc(var(--c)*.8) rgba(244,217,143,.95)}78%{transform:scale(2);box-shadow:0 0 calc(var(--c)*.8) rgba(244,217,143,.95)}100%{transform:scale(1);box-shadow:none}}
 .kh{display:grid;place-items:center}
 .kh svg{width:70%;fill:var(--gold2);transform:rotate(90deg)}
 @keyframes flip{0%{transform:rotateX(90deg);opacity:.3}100%{transform:none;opacity:1}}
@@ -95,6 +99,11 @@ background:linear-gradient(180deg,rgba(0,52,62,.86),rgba(1,34,40,.95)),var(--her
 @keyframes glow{50%{box-shadow:0 0 0 1.4vh rgba(215,38,61,.18),0 2vh 6vh rgba(0,0,0,.35)}}
 .buzz small{font-weight:800;letter-spacing:.04em;font-size:1.1em;text-shadow:0 .2vh 1vh rgba(0,0,0,.7)}
 .buzz b{display:block;font-size:4em;font-weight:800;line-height:1.1;margin:.1em 0;text-shadow:0 .3vh .4vh rgba(0,0,0,.8),0 0 2.4vh rgba(0,0,0,.6)}
+.buzz.ok{background:rgba(31,157,98,.5);border-color:rgba(160,240,200,.95);box-shadow:0 0 0 .6vh rgba(31,157,98,.25),0 2vh 6vh rgba(0,0,0,.35);animation:pop .4s both}
+.kwsolved{border-radius:1.2vh;background:rgba(31,157,98,.28);border:1px solid rgba(160,240,200,.6);padding:.9vh 1vw;font-weight:700;font-size:.95em}
+.podium{list-style:none;margin:0;padding:0;display:grid;gap:1vh;min-width:min(60vw,820px)}
+.podium li{display:grid;grid-template-columns:2.2em 1fr auto;align-items:center;gap:1em;background:rgba(0,0,0,.35);border-radius:1.4vh;padding:1.2vh 1.6vw;font-size:1.3em;text-align:left}
+.podium li span{font-weight:800;color:var(--gold)}.podium li em{font-style:normal;font-weight:800;color:var(--gold2)}
 .buzz p{margin:0;font-size:1.1em;font-weight:600;text-shadow:0 .2vh 1vh rgba(0,0,0,.7)}
 @keyframes pop{from{transform:translate(-50%,30px);opacity:0}}
 .win{position:fixed;inset:0;overflow:hidden;background:var(--deep);display:grid;place-items:center;align-content:end;padding-bottom:9vh!important;gap:3vh;text-align:center;padding:4vh 4vw;color:#fff;font-size:clamp(14px,2vh,32px)}

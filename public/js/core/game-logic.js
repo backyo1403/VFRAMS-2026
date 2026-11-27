@@ -76,7 +76,8 @@
     s.revealed = toArray(s.revealed).map(Number).filter(isIdx);
     s.cur = isIdx(Number(s.cur)) && s.cur !== null && s.cur !== '' ? Number(s.cur) : null;
     s.qn = Number(s.qn) || 0;
-    if (!['lobby', 'question', 'reveal', 'won', 'ended'].includes(s.phase)) s.phase = 'lobby';
+    if (s.phase === 'won') s.phase = 'reveal'; // bản cũ
+    if (!['lobby', 'question', 'reveal', 'ended'].includes(s.phase)) s.phase = 'lobby';
     const t = obj(s.timer);
     s.timer = { seq: Number(t.seq) || 0, rem: Math.max(0, Number(t.rem) || 0), paused: !!t.paused, deadline: Number(t.deadline) || 0 };
     s.qt = obj(s.qt); s.elim = obj(s.elim); s.ov = obj(s.ov);
@@ -138,15 +139,15 @@
     return { pts, fast };
   }
 
-  /** Hàng chờ xin giải hàng dọc: theo thời điểm bấm, bỏ người đã bị loại / đã thắng. */
-  function buzzQueue(state, buzz) {
-    if (!state || !buzz || ['won', 'ended'].includes(state.phase)) return [];
-    return Object.keys(buzz)
-      .filter(u => buzz[u] && !state.elim[u] && u !== state.winner)
-      .sort((a, b) => (Number(buzz[a].t) || 0) - (Number(buzz[b].t) || 0));
+  /** Người đang xin giải hàng dọc (chỉ 1 người một lúc), hoặc null.
+   *  buzz = {u: uid, t: giờ máy chủ} — máy chủ chỉ cho người bấm ĐẦU TIÊN ghi vào. */
+  function currentBuzz(state, buzz) {
+    if (!state || !buzz || typeof buzz.u !== 'string' || !buzz.u) return null;
+    if (state.phase === 'ended' || state.winner || state.elim[buzz.u]) return null;
+    return buzz.u;
   }
 
-  const api = { norm, pointsFor, buildLayout, pausedBefore, elapsed, toArray, freshState, cleanState, remaining, isCorrect, answersFor, scoreboard, buzzQueue };
+  const api = { norm, pointsFor, buildLayout, pausedBefore, elapsed, toArray, freshState, cleanState, remaining, isCorrect, answersFor, scoreboard, currentBuzz };
   root.GameLogic = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -108,6 +108,8 @@ docker run --rm -p 8080:8080 --env-file .env -e PORT=8080 vna-o-chu-hanh-trinh
 3. Người chơi quét mã QR trên màn chiếu (sau câu hỏi đầu tiên mã nằm ở góc trên phải), hoặc mở `https://<ten-mien>/#player`.
 4. Trước khi bắt đầu, bấm **Ván mới** trên máy quản trò để xoá dữ liệu chạy thử.
 
+**Xin giải hàng dọc:** mỗi lần chỉ **một** người được bấm (máy chủ nhận người bấm đầu tiên, nút của mọi người khác tự khóa). Quản trò chấm **SAI** thì người đó bị loại và nút mở lại cho người khác; chấm **ĐÚNG** thì màn chiếu báo tên người giải (chưa lộ từ khóa) và trò chơi **tiếp tục** đến hết 12 hàng ngang. Từ khóa chỉ được công bố khi quản trò bấm **Kết thúc**.
+
 **Luật tính điểm:** trả lời đúng được số điểm bằng số giây còn lại trên đồng hồ lúc gửi (tối đa 60, tối thiểu 0); sai được 0. Thời gian tạm dừng không bị tính. Bảng bên phải màn chiếu vẫn ghi người đúng nhanh nhất mỗi hàng. Đáp án được so không dấu và bỏ khoảng trắng. Câu 12 chấp nhận cả "11".
 
 ## Cấu trúc

@@ -2,24 +2,20 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "config": {
       ".read": false,
       ".write": false
     },
-
     "adminSessions": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && root.child('config/adminPin').exists() && newData.val() === root.child('config/adminPin').val()"
       }
     },
-
     "game": {
       ".read": true,
       ".write": "auth != null && root.child('adminSessions').child(auth.uid).val() === root.child('config/adminPin').val()"
     },
-
     "players": {
       ".read": true,
       "$uid": {
@@ -27,7 +23,6 @@
         ".validate": "newData.hasChildren(['gid', 'name', 't']) && newData.child('gid').isString() && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('t').val() === now"
       }
     },
-
     "answers": {
       ".read": true,
       ".write": "auth != null && root.child('adminSessions').child(auth.uid).val() === root.child('config/adminPin').val()",
@@ -40,15 +35,12 @@
         }
       }
     },
-
     "buzz": {
       ".read": true,
       ".write": "auth != null && root.child('adminSessions').child(auth.uid).val() === root.child('config/adminPin').val()",
       "$gid": {
-        "$uid": {
-          ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('game/state/gid').val() === $gid && (root.child('game/state/phase').val() === 'question' || root.child('game/state/phase').val() === 'reveal') && !root.child('game/state/elim').child($uid).exists()",
-          ".validate": "newData.hasChildren(['t']) && newData.child('t').val() === now"
-        }
+        ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid && root.child('game/state/gid').val() === $gid && (root.child('game/state/phase').val() === 'question' || root.child('game/state/phase').val() === 'reveal') && !root.child('game/state/elim').child(auth.uid).exists() && (!root.child('game/state/winner').exists() || root.child('game/state/winner').val() === '')",
+        ".validate": "newData.hasChildren(['u', 't']) && newData.child('u').isString() && newData.child('t').val() === now"
       }
     }
   }
