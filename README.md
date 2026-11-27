@@ -85,7 +85,7 @@ git push -u origin main
 1. <https://vercel.com/new>, chọn **Import** repo vừa push.
 2. **Framework Preset: Other**. Các lệnh build đã có sẵn trong `vercel.json` (`npm run build`, thư mục xuất bản `public`).
 3. **Environment Variables**: thêm đủ 7 biến `FIREBASE_*` như trong `.env`.
-4. Bấm **Deploy**. Nếu thiếu biến, bản build sẽ dừng và báo rõ thiếu biến nào.
+4. Bấm **Deploy**. Nếu quên biến nào, trang vẫn lên nhưng báo "Chưa cấu hình Firebase". Khi đó thêm biến rồi vào **Deployments → … → Redeploy** (biến môi trường chỉ có hiệu lực từ lần deploy sau).
 5. Thêm tên miền Vercel (ví dụ `vna-o-chu.vercel.app`) vào **Firebase → Authentication → Settings → Authorized domains**.
 
 Mỗi lần `git push` lên `main`, Vercel sẽ tự deploy lại.

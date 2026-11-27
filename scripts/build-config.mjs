@@ -29,7 +29,9 @@ const missing = REQUIRED.filter(k => !process.env[k]);
 const out = join(root, 'public', 'js', 'config.js');
 if (missing.length) {
   const msg = `Thiếu biến môi trường: ${missing.join(', ')}. Local: thêm vào .env (xem .env.example). Vercel: Project Settings → Environment Variables.`;
-  if (process.env.VERCEL || process.env.CI || process.argv.includes('--strict')) {
+  // Không làm hỏng bản build trên Vercel: build hỏng = không có deployment = lỗi 404 DEPLOYMENT_NOT_FOUND.
+  // Trang vẫn được deploy và tự báo "Chưa cấu hình Firebase"; chỉ dừng hẳn khi gọi với --strict.
+  if (process.argv.includes('--strict')) {
     console.error('✖ ' + msg);
     process.exit(1);
   }

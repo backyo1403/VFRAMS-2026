@@ -131,7 +131,7 @@
     tick();
   }
   function connMsg() {
-    return conn === 'noconfig' ? 'Chưa cấu hình Firebase (thiếu public/js/config.js). Xem README, hoặc mở test.html để chơi thử.'
+    return conn === 'noconfig' ? 'Chưa cấu hình Firebase. Trên Vercel: Settings → Environment Variables, thêm 7 biến FIREBASE_* rồi Redeploy. Có thể mở test.html để chơi thử.'
       : conn === 'err' ? 'Không kết nối được Firebase. Kiểm tra đã bật Anonymous Authentication. ' + errMsg
         : conn === 'offline' ? 'Mất kết nối mạng, đang thử lại…' : conn === 'loading' ? 'Đang kết nối…' : '';
   }

@@ -7,7 +7,7 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "config": "node scripts/build-config.mjs",
-    "build": "node scripts/build-config.mjs --strict",
+    "build": "node scripts/build-config.mjs",
     "start": "node scripts/build-config.mjs && node scripts/serve.mjs",
     "dev": "node scripts/build-config.mjs && node scripts/serve.mjs",
     "test": "node --test",
