@@ -360,12 +360,12 @@
         f.onsubmit = async e => {
           e.preventDefault(); if (conn !== 'ok') return;
           const ok = await be.adminLogin($('aPin').value.trim().toUpperCase());
-          if (!ok) { $('aErr').textContent = 'Mã chưa đúng.'; return; }
+          if (!ok) { $('aErr').textContent = 'Mã chưa đúng.'; $('aErr').dataset.pin = '1'; return; }
           adminAuthed = true;
           try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (x) { /* ignore */ }
           mounted = null; if (!S) newGame(); refresh();
         };
-      } else if (f) $('aErr').textContent = $('aErr').textContent || connMsg();
+      } else if (f && $('aErr').dataset.pin !== '1') $('aErr').textContent = connMsg();
       return;
     }
     if (!$('aNext').dataset.b) {
