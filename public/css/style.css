@@ -39,7 +39,7 @@ button{cursor:pointer}
 @media(max-width:700px){.Hnav{grid-template-columns:1fr}}
 
 /* ---------- Projector ---------- */
-.D{--c:min(calc((100vh - 42vh)/13.6),calc((100vw - 34vw)/19.8));height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:1.6vh;padding:2vh 2.4vw;color:#fff;font-size:clamp(13px,1.9vh,30px);
+.D{--c:min(calc((100vh - 44vh)/14.2),calc((100vw - 34vw)/19.8));height:100vh;overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:1.6vh;padding:2vh 2.4vw;color:#fff;font-size:clamp(13px,1.9vh,30px);
 background:linear-gradient(180deg,rgba(0,52,62,.86),rgba(1,34,40,.95)),var(--hero) center/cover no-repeat,var(--deep)}
 .Dh{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2vw;height:6.5vh}
 .Dh .ttl{margin:0;color:var(--gold);font-size:2.3em;font-weight:800;line-height:1;letter-spacing:.01em;text-align:center;white-space:nowrap;text-shadow:0 .3vh 1.5vh rgba(0,0,0,.35)}
@@ -60,7 +60,7 @@ background:linear-gradient(180deg,rgba(0,52,62,.86),rgba(1,34,40,.95)),var(--her
 .route{grid-column:1/-1;height:7vh}
 .route svg{width:100%;height:100%;overflow:visible}
 .Dm{display:grid;grid-template-columns:minmax(0,1fr) 27vw;gap:2vw;min-height:0}
-.gwrap{display:grid;place-items:center;min-height:0}
+.gwrap{position:relative;display:grid;place-items:center;min-height:0}
 .grid{display:grid;grid-template-columns:calc(var(--c)*1.1) repeat(var(--cols),var(--c));grid-auto-rows:var(--c);gap:calc(var(--c)*.08)}
 .rn{display:grid;place-items:center;border-radius:50%;width:calc(var(--c)*.82);height:calc(var(--c)*.82);align-self:center;justify-self:center;background:rgba(255,255,255,.12);font-weight:700;font-size:calc(var(--c)*.36);color:#d9eaee}
 .rn.on{background:var(--gold);color:var(--teal2)}
@@ -89,6 +89,7 @@ background:linear-gradient(180deg,rgba(0,52,62,.86),rgba(1,34,40,.95)),var(--her
 .plist li .r{color:#9fc0c7;font-variant-numeric:tabular-nums;font-size:.85em}
 .plist li .p{font-weight:800;font-variant-numeric:tabular-nums;color:var(--gold2)}
 .plist li .s{width:1.4em;text-align:center;font-weight:800}
+.plist li.more{display:block}
 .plist li.x{opacity:.45}.plist li.x .n{text-decoration:line-through}
 .plist li.top{background:rgba(230,180,65,.25)}
 .ok{color:#5be3a0}.no{color:#ff7a8a}.dot{color:#cfe4e8}
@@ -119,14 +120,14 @@ background:linear-gradient(180deg,rgba(0,52,62,.86),rgba(1,34,40,.95)),var(--her
 .qrz{position:absolute;left:50%;bottom:-1.6vh;transform:translateX(-50%);white-space:nowrap;border:0;border-radius:99px;background:var(--gold);color:#2b1d00;font:700 1.6vh/1 "Be Vietnam Pro",sans-serif;padding:.8vh 1.2vh;box-shadow:0 .6vh 1.6vh rgba(0,0,0,.35);cursor:zoom-in}
 .qrmini{position:relative;border:0;padding:0;background:none;cursor:zoom-in;line-height:0}
 .qrmini i{position:absolute;right:-.6vh;bottom:-.6vh;width:2.6vh;height:2.6vh;border-radius:50%;background:var(--gold);color:#2b1d00;font:800 1.6vh/2.6vh sans-serif;font-style:normal;text-align:center}
-.qrbig{position:fixed;inset:0;z-index:40;display:grid;place-items:center;align-content:center;gap:2.4vh;background:rgba(1,30,36,.94);cursor:zoom-out;animation:qfade .2s both}
+.qrbig{position:absolute;inset:0;z-index:20;overflow:hidden;display:grid;place-items:center;align-content:center;gap:1.4vh;border-radius:2vh;background:rgba(1,30,36,.96);cursor:zoom-out;animation:qfade .2s both}
 @keyframes qfade{from{opacity:0}}
 .qrbig[hidden]{display:none}
-.qrbox{background:#fff;border-radius:2.4vh;padding:3vh;display:grid;gap:1.2vh;justify-items:center;cursor:default;box-shadow:0 3vh 8vh rgba(0,0,0,.5)}
-.qrbox img{width:min(68vh,80vw);height:auto;display:block;image-rendering:pixelated}
-.qrbox b{color:var(--teal2);font-size:3.4vh}
-.qrbox span{color:var(--teal);font-size:2.2vh;font-weight:600}
-.qrhint{margin:0;color:#cfe4e8;font-size:2vh}
+.qrbox{background:#fff;border-radius:2vh;padding:2vh;display:grid;gap:.8vh;justify-items:center;cursor:default;box-shadow:0 2vh 6vh rgba(0,0,0,.5)}
+.qrbox img{width:min(36vh,30vw);height:auto;display:block;image-rendering:pixelated}
+.qrbox b{color:var(--teal2);font-size:2.8vh}
+.qrbox span{color:var(--teal);font-size:1.8vh;font-weight:600}
+.qrhint{margin:0;color:#cfe4e8;font-size:1.8vh}
 .qr img{width:100%;display:block;image-rendering:pixelated}
 
 /* ---------- Phone (player & admin) ---------- */

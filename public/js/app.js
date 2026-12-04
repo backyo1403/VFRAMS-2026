@@ -187,9 +187,9 @@
   function mountD() {
     return `<div class="D"><header class="Dh"><div class="brand">${LOGO}</div><h1 class="ttl">${esc(C.title)}</h1><div class="dJoin" id="dJoin"></div></header>
 <section class="Dq" id="dQ"></section>
-<main class="Dm"><div class="gwrap">${gridHTML('d')}</div>
+<main class="Dm"><div class="gwrap">${gridHTML('d')}<div class="qrbig" id="dQrBig" hidden></div></div>
 <aside class="side"><h3>Người chơi <span id="dCount">0</span></h3><div class="kwsolved" id="dKw" hidden></div><div class="fast" id="dFast"></div><ol class="plist" id="dList"></ol><div class="flog" id="dLog"></div></aside></main>
-<div id="dBuzz"></div><div id="dWin"></div><div class="qrbig" id="dQrBig" hidden></div></div>`;
+<div id="dBuzz"></div><div id="dWin"></div></div>`;
   }
   function joinLink() { return location.origin + location.pathname + (LOCAL ? location.search.replace(/([?&])u=[^&]*&?/, '$1').replace(/[?&]$/, '') : '') + '#player'; }
   function qrImg() {
@@ -205,7 +205,7 @@
     tick();
   }
   addEventListener('resize', () => { if (view() === 'display') drawRoute(); });
-  /* Mã QR phóng to: bấm QR / nút Phóng to để mở, che ô chữ; bấm ra ngoài mã (hoặc Esc) để thu nhỏ */
+  /* Mã QR phóng to: bấm QR / nút Phóng to để mở, che VÙNG Ô CHỮ (cột người chơi vẫn hiện); bấm ra ngoài mã (hoặc Esc) để thu nhỏ */
   function qrZoom(open) {
     const o = $('dQrBig'); if (!o) return;
     if (open) {
