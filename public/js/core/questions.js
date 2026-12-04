@@ -23,7 +23,7 @@
       { q: 'Hạng dịch vụ nào của Vietnam Airlines có 2 kiện hành lý ký gửi, mỗi kiện 32 kg?', a: 'THƯƠNG GIA', k: 5, alt: ['HANG THUONG GIA', 'BUSINESS'] },
       { q: 'Dịch vụ mua thêm trước chuyến bay để có thêm cân/kiện được gọi là gì?', a: 'HÀNH LÝ TRẢ TRƯỚC', k: 7, alt: [] },
       { q: 'Trên máy bay, thường có tạp chí gì được cung cấp tại chỗ ngồi cho hành khách?', a: 'HERITAGE', k: 8, alt: ['TAP CHI HERITAGE'] },
-      { q: 'Chuyến bay HAN-AMS hoặc ngược lại có thời gian bay khoảng bao nhiêu tiếng?', a: 'MƯỜI MỘT', k: 7, alt: ['11', '11 TIENG', 'MUOI MOT TIENG'] }
+      { q: 'Chuyến bay chặng AMS-HAN có thời gian bay khoảng bao nhiêu tiếng?', a: 'MƯỜI MỘT', k: 7, alt: ['11', '11 TIENG', 'MUOI MOT TIENG'] }
     ]
   };
   root.GAME_DATA = GAME_DATA;
