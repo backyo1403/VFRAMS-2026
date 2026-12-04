@@ -189,11 +189,11 @@
 <section class="Dq" id="dQ"></section>
 <main class="Dm"><div class="gwrap">${gridHTML('d')}</div>
 <aside class="side"><h3>Người chơi <span id="dCount">0</span></h3><div class="kwsolved" id="dKw" hidden></div><div class="fast" id="dFast"></div><ol class="plist" id="dList"></ol><div class="flog" id="dLog"></div></aside></main>
-<div id="dBuzz"></div><div id="dWin"></div></div>`;
+<div id="dBuzz"></div><div id="dWin"></div><div class="qrbig" id="dQrBig" hidden></div></div>`;
   }
-  function joinLink() { return location.origin + location.pathname + '#player'; }
+  function joinLink() { return location.origin + location.pathname + (LOCAL ? location.search.replace(/([?&])u=[^&]*&?/, '$1').replace(/[?&]$/, '') : '') + '#player'; }
   function qrImg() {
-    if (LOCAL || !/^https?:$/.test(location.protocol) || typeof window.qrcode !== 'function') return '';
+    if (!/^https?:$/.test(location.protocol) || typeof window.qrcode !== 'function') return '';
     try { const q = window.qrcode(0, 'M'); q.addData(joinLink()); q.make(); return `<img alt="Mã QR vào trò chơi" src="${q.createDataURL(6, 2)}">`; } catch (e) { return ''; }
   }
   let RW = 1000;
@@ -205,15 +205,32 @@
     tick();
   }
   addEventListener('resize', () => { if (view() === 'display') drawRoute(); });
+  /* Mã QR phóng to: bấm QR / nút Phóng to để mở, che ô chữ; bấm ra ngoài mã (hoặc Esc) để thu nhỏ */
+  function qrZoom(open) {
+    const o = $('dQrBig'); if (!o) return;
+    if (open) {
+      let src = '';
+      try { const q = window.qrcode(0, 'M'); q.addData(joinLink()); q.make(); src = q.createDataURL(12, 2); } catch (e) { return; }
+      o.innerHTML = `<div class="qrbox"><img alt="Mã QR vào trò chơi" src="${src}"><b>Quét mã để tham gia</b><span>${esc(joinLink().replace(/^https?:\/\//, ''))}</span></div><p class="qrhint">Bấm ra ngoài mã QR để thu nhỏ</p>`;
+      o.hidden = false;
+    } else { o.hidden = true; o.innerHTML = ''; }
+  }
+  document.addEventListener('click', e => {
+    if (view() !== 'display') return;
+    const big = $('dQrBig');
+    if (big && !big.hidden) { if (!e.target.closest('.qrbox')) qrZoom(false); return; }
+    if (e.target.closest('[data-qrzoom]')) qrZoom(true);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') qrZoom(false); });
   function updD() {
     const cm = connMsg(); const ph = S ? S.phase : 'none'; const qr = qrImg();
-    $('dJoin').innerHTML = ph === 'lobby' || ph === 'none' ? '' : `<span>Tham gia: mở link, chọn <b>Người chơi</b></span>${qr}`;
+    $('dJoin').innerHTML = ph === 'lobby' || ph === 'none' || !qr ? '' : `<span>Tham gia: mở link, chọn <b>Người chơi</b></span><button class="qrmini" type="button" data-qrzoom title="Phóng to mã QR" aria-label="Phóng to mã QR">${qr}<i>⤢</i></button>`;
     const mid = !!(S && ph === 'lobby' && S.qn > 0); // giữa hai câu hỏi (sau khi chấm hàng dọc)
     const key = [ph, S && S.cur, S && S.timer.seq, cm, qr ? 1 : 0, mid, S && S.winner].join('|');
     if (key !== prevKey) {
       prevKey = key; const q = $('dQ');
-      if (!cm && mid) q.innerHTML = `<div><div class="lab">Chờ câu hỏi tiếp theo · đã mở ${S.opened.length}/${Q.length} hàng</div><p class="qt">Quản trò sắp mở câu hỏi hàng ngang tiếp theo…</p><p class="sub">${S.winner ? 'Ô chữ hàng dọc đã được giải. Từ khóa sẽ công bố khi kết thúc.' : 'Lúc này có thể bấm nút đỏ để xin giải ô chữ hàng dọc.'}</p></div>${qr ? `<div class="qr">${qr}</div>` : ''}`;
-      else if (cm || !S || ph === 'lobby') q.innerHTML = `<div><div class="lab">Chuẩn bị cất cánh</div><p class="qt">${esc(cm || (S ? 'Quét mã QR hoặc mở link trò chơi, chọn “Người chơi” và nhập tên để tham gia.' : 'Chờ quản trò mở phòng chơi…'))}</p><p class="sub">${Q.length} hàng ngang · ${DUR / 1000} giây mỗi câu · bấm nút đỏ để xin giải hàng dọc</p></div>${qr ? `<div class="qr">${qr}</div>` : ''}`;
+      if (!cm && mid) q.innerHTML = `<div><div class="lab">Chờ câu hỏi tiếp theo · đã mở ${S.opened.length}/${Q.length} hàng</div><p class="qt">Quản trò sắp mở câu hỏi hàng ngang tiếp theo…</p><p class="sub">${S.winner ? 'Ô chữ hàng dọc đã được giải. Từ khóa sẽ công bố khi kết thúc.' : 'Lúc này có thể bấm nút đỏ để xin giải ô chữ hàng dọc.'}</p></div>${qr ? `<div class="qr" data-qrzoom title="Bấm để phóng to">${qr}<button class="qrz" type="button" data-qrzoom>⤢ Phóng to</button></div>` : ''}`;
+      else if (cm || !S || ph === 'lobby') q.innerHTML = `<div><div class="lab">Chuẩn bị cất cánh</div><p class="qt">${esc(cm || (S ? 'Quét mã QR hoặc mở link trò chơi, chọn “Người chơi” và nhập tên để tham gia.' : 'Chờ quản trò mở phòng chơi…'))}</p><p class="sub">${Q.length} hàng ngang · ${DUR / 1000} giây mỗi câu · bấm nút đỏ để xin giải hàng dọc</p></div>${qr ? `<div class="qr" data-qrzoom title="Bấm để phóng to">${qr}<button class="qrz" type="button" data-qrzoom>⤢ Phóng to</button></div>` : ''}`;
       else if (ph === 'question') { const i = S.cur; q.innerHTML = `<div><div class="lab">Hàng ngang số ${i + 1} · ${LY.need[i]} chữ cái</div><p class="qt">${esc(Q[i].q)}</p></div><div class="tnum" id="dT"></div><div class="route" id="dRw"></div>`; drawRoute(); }
       else if (ph === 'reveal') { const i = S.cur; q.innerHTML = `<div><div class="lab">Hàng ngang số ${i + 1} · Hết giờ</div><p class="qt">${esc(Q[i].q)}</p><p class="ans">Đáp án: ${esc(Q[i].a)}</p>${S.winner ? '' : '<p class="sub">Lúc này có thể bấm nút đỏ để xin giải ô chữ hàng dọc.</p>'}</div>`; }
       else q.innerHTML = `<div><div class="lab">Từ khóa hàng dọc</div><p class="ans" style="font-size:2.6em">${esc(KEYWORD)}</p></div>`;
